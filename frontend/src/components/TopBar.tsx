@@ -1,6 +1,6 @@
 "use client";
 
-import { FilePlus2, PanelLeft, RotateCcw, ShieldCheck } from "lucide-react";
+import { FilePlus2, PanelLeft, ShieldCheck } from "lucide-react";
 import { formatModelPill } from "@/lib/format";
 import type { ActiveModelMetadata, DomainConfig } from "@/lib/types";
 
@@ -13,7 +13,6 @@ interface TopBarProps {
   onToggleSidebar: () => void;
   busy: boolean;
   onOpenNewEvaluation: () => void;
-  onResetDemo: () => void;
 }
 
 export function TopBar({
@@ -25,7 +24,6 @@ export function TopBar({
   onToggleSidebar,
   busy,
   onOpenNewEvaluation,
-  onResetDemo,
 }: TopBarProps) {
   const modelLabel = formatModelPill(activeModel);
 
@@ -102,17 +100,6 @@ export function TopBar({
         >
           <FilePlus2 className="w-3.5 h-3.5" strokeWidth={1.5} />
           <span>New Case</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onResetDemo}
-          disabled={busy}
-          title="Reset all decisions and source trust weights"
-          aria-label="Reset demo state"
-          className="h-7 w-7 rounded-[6px] bg-[#181A1F] hover:bg-[#22252C] border border-[#2B2E38] text-[#A1A7B3] hover:text-[#F3F4F6] flex items-center justify-center cursor-pointer disabled:opacity-50 tc-interactive"
-        >
-          <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
         </button>
       </div>
     </header>

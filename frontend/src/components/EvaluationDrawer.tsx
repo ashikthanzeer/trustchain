@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Plus, Trash2, Upload, X } from "lucide-react";
 import { submitTextDecision, uploadDecisionFiles } from "@/lib/api";
 import type { DomainConfig, ProofBundle } from "@/lib/types";
@@ -18,19 +18,22 @@ interface TextDocDraft {
 }
 
 export function EvaluationDrawer({ open, onClose, domain, onEvaluated }: EvaluationDrawerProps) {
-  const defaultSource = domain?.sources[0]?.source_id || "bank_statement";
+  const defaultSource = domain?.sources[0]?.source_id || "";
   const [mode, setMode] = useState<"text" | "upload">("text");
-  const [scenarioLabel, setScenarioLabel] = useState("Custom Forensic Evaluation");
-  const [docs, setDocs] = useState<TextDocDraft[]>([
-    {
-      source_id: defaultSource,
-      content:
-        "Net Monthly Payroll Deposit: $6,400.00\nCredit Score: 735\nDebt-to-Income Ratio: 26.0%\nEmployment Status: Full-time salaried\nKYC Verification: VERIFIED_PASSPORT\nRequested Loan Amount: $18,000",
-    },
-  ]);
+  const [scenarioLabel, setScenarioLabel] = useState("");
+  const [docs, setDocs] = useState<TextDocDraft[]>([{ source_id: defaultSource, content: "" }]);
   const [uploadItems, setUploadItems] = useState<Array<{ source_id: string; file: File }>>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!domain) return;
+    const initialSource = domain.sources[0]?.source_id || "";
+    setDocs([{ source_id: initialSource, content: "" }]);
+    setUploadItems([]);
+    setScenarioLabel("");
+    setError(null);
+  }, [domain?.domain_id]);
 
   if (!open || !domain) return null;
 
@@ -142,7 +145,8 @@ export function EvaluationDrawer({ open, onClose, domain, onEvaluated }: Evaluat
               type="text"
               value={scenarioLabel}
               onChange={(e) => setScenarioLabel(e.target.value)}
-              className="w-full h-8 px-3 rounded-[6px] bg-[#090A0C] border border-[#2B2E38] text-[13px] text-[#F3F4F6] focus:outline-none focus:border-[#3F4454]"
+              placeholder={`e.g., ${domain.name} Case #1042`}
+              className="w-full h-8 px-3 rounded-[6px] bg-[#090A0C] border border-[#2B2E38] text-[13px] text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none focus:border-[#3F4454]"
             />
           </div>
 

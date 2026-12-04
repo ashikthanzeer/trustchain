@@ -21,7 +21,6 @@ import type { ProofBundle } from "@/lib/types";
 interface VerifiedProofBadgeProps {
   bundle: ProofBundle;
   expanded: boolean;
-  isAct3Baseline?: boolean;
   onToggleExpand: () => void;
   onOpenOutcomeSimulator: () => void;
 }
@@ -29,7 +28,6 @@ interface VerifiedProofBadgeProps {
 export function VerifiedProofBadge({
   bundle,
   expanded,
-  isAct3Baseline = false,
   onToggleExpand,
   onOpenOutcomeSimulator,
 }: VerifiedProofBadgeProps) {
@@ -130,14 +128,10 @@ export function VerifiedProofBadge({
         <button
           type="button"
           onClick={onOpenOutcomeSimulator}
-          className={`h-8 px-3 rounded-[6px] border text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer tc-interactive ${
-            isAct3Baseline
-              ? "bg-[rgba(212,175,55,0.12)] border-[#D4AF37] text-[#F3F4F6] hover:bg-[rgba(212,175,55,0.2)]"
-              : "bg-[#181A1F] border-[#2B2E38] text-[#A1A7B3] hover:text-[#F3F4F6] hover:bg-[#22252C]"
-          }`}
+          className="h-8 px-3 rounded-[6px] border text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer tc-interactive bg-[#181A1F] border-[#2B2E38] text-[#A1A7B3] hover:text-[#F3F4F6] hover:bg-[#22252C]"
         >
           <FlaskConical className="w-3.5 h-3.5 text-[#D4AF37]" strokeWidth={1.5} />
-          <span>{isAct3Baseline ? "Next: Simulate Default →" : "Simulate Outcome"}</span>
+          <span>Record Outcome</span>
         </button>
 
         <button

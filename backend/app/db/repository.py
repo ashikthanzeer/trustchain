@@ -30,6 +30,7 @@ class TrustChainRepository:
         self.engine = engine
         self.session_factory: sessionmaker[Session] = build_session_factory(engine)
         self._is_sqlite = engine.dialect.name == "sqlite"
+        self._is_postgres = engine.dialect.name == "postgresql"
 
     def seed_domain_sources(self, domains: list[DomainConfig]) -> None:
         now = _utc_now_iso()
@@ -120,6 +121,9 @@ class TrustChainRepository:
         with self.session_factory() as session:
             if self._is_sqlite:
                 session.execute(text("BEGIN IMMEDIATE"))
+            elif self._is_postgres:
+                # Serialize concurrent proof-bundle appends across multi-worker / serverless instances
+                session.execute(text("SELECT pg_advisory_xact_lock(84729104)"))
             latest = session.scalar(
                 select(ProofBundleRow).order_by(ProofBundleRow.seq_id.desc()).limit(1)
             )

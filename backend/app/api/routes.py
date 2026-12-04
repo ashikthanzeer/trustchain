@@ -19,7 +19,6 @@ from app.models import (
     ProofBundleSummary,
     SourceTrustRecord,
 )
-from fixtures.demo_scenarios import DEMO_ACT_ALIASES, DEMO_SCENARIOS
 
 router = APIRouter(prefix="/api/v1", tags=["trustchain"])
 
@@ -98,32 +97,10 @@ async def upload_decision_files(
         return engine.evaluate_ingested_documents(
             domain_id=domain_id,
             ingested_docs=ingested_docs,
-            scenario_label=scenario_label or "Custom Document Upload",
+            scenario_label=scenario_label or "Document Upload Evaluation",
         )
     except (DomainConfigError, IngestionError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@router.post("/demos/{act}", response_model=ProofBundle)
-def run_demo_scenario(act: str, request: Request, domain_id: Optional[str] = None) -> ProofBundle:
-    engine = _get_engine(request)
-    key = DEMO_ACT_ALIASES.get(act.lower(), act.lower())
-
-    # Allow domain-aware demo shortcuts when viewing vendor_risk_v1.0
-    if domain_id == "vendor_risk_v1.0" and key in {"act1", "act2"}:
-        key = "vendor_clean" if key == "act1" else "vendor_conflict"
-
-    if key not in DEMO_SCENARIOS:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unknown demo scenario '{act}'. Available: {', '.join(DEMO_SCENARIOS.keys())}",
-        )
-    spec = DEMO_SCENARIOS[key]
-    return engine.evaluate_documents(
-        domain_id=spec["domain_id"],
-        documents=spec["documents"],
-        scenario_label=spec["scenario_label"],
-    )
 
 
 @router.get("/bundles", response_model=list[ProofBundleSummary])
@@ -184,10 +161,3 @@ def list_outcomes(request: Request, decision_id: Optional[str] = None) -> list[O
 def list_sources(request: Request, domain_id: Optional[str] = None) -> list[SourceTrustRecord]:
     engine = _get_engine(request)
     return engine.repository.list_source_records(domain_id=domain_id)
-
-
-@router.post("/demo/reset")
-def reset_demo_state(request: Request) -> dict:
-    engine = _get_engine(request)
-    engine.repository.reset_all(engine.registry.list_domains())
-    return {"status": "reset_complete", "domains": [d.domain_id for d in engine.registry.list_domains()]}

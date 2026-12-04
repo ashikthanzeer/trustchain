@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, ArrowRight, CheckCircle2, Link2, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  FilePlus2,
+  Link2,
+  ShieldCheck,
+} from "lucide-react";
 import { ConfidenceMeter } from "@/components/ConfidenceMeter";
 import { EvaluationDrawer } from "@/components/EvaluationDrawer";
 import { EvidenceGraph } from "@/components/EvidenceGraph";
@@ -16,8 +23,6 @@ import {
   fetchDomains,
   fetchHealth,
   fetchSources,
-  resetDemoState,
-  runDemoAct,
   truncateHash,
   verifyChain,
 } from "@/lib/api";
@@ -42,7 +47,6 @@ export default function DecisionInspectorPage() {
   const [chainStatus, setChainStatus] = useState<ChainVerificationResult | null>(null);
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
-  const [activeAct, setActiveAct] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<boolean>(false);
   const [outcomeDrawerOpen, setOutcomeDrawerOpen] = useState<boolean>(false);
   const [evalDrawerOpen, setEvalDrawerOpen] = useState<boolean>(false);
@@ -63,7 +67,7 @@ export default function DecisionInspectorPage() {
 
   const refreshMetadata = useCallback(async (domainId: string) => {
     const [bundleList, sourceList, chain] = await Promise.all([
-      fetchBundles(30),
+      fetchBundles(50),
       fetchSources(domainId),
       verifyChain(),
     ]);
@@ -73,11 +77,10 @@ export default function DecisionInspectorPage() {
   }, []);
 
   const applyBundle = useCallback(
-    async (nextBundle: ProofBundle, actTag: string | null) => {
+    async (nextBundle: ProofBundle) => {
       setBundle(nextBundle);
       setSelectedDomainId(nextBundle.domain_id);
       setActiveModel(nextBundle.model_metadata);
-      setActiveAct(actTag);
 
       // Exception-First UX: clean APPROVE/REJECT with 0 conflicts stays collapsed; escalations auto-expand
       const isCleanCollapsed =
@@ -90,7 +93,7 @@ export default function DecisionInspectorPage() {
     [refreshMetadata]
   );
 
-  // Initial bootstrap: load domains, health, and either latest persisted bundle or Act 1
+  // Initial bootstrap: load domains, health, and latest persisted Proof Bundle if any exist
   useEffect(() => {
     let mounted = true;
     async function init() {
@@ -100,26 +103,26 @@ export default function DecisionInspectorPage() {
         const [domainList, health, existingBundles] = await Promise.all([
           fetchDomains(),
           fetchHealth(),
-          fetchBundles(30),
+          fetchBundles(50),
         ]);
         if (!mounted) return;
         setDomains(domainList);
         setActiveModel(health.model);
 
+        const defaultDomainId = domainList[0]?.domain_id || "loan_underwriting_v1.2";
         if (existingBundles.length > 0) {
           const latest = await fetchBundleById(existingBundles[0].decision_id);
           if (!mounted) return;
-          await applyBundle(latest, null);
+          await applyBundle(latest);
         } else {
-          const act1Bundle = await runDemoAct("act1");
-          if (!mounted) return;
-          await applyBundle(act1Bundle, "act1");
+          setSelectedDomainId(defaultDomainId);
+          await refreshMetadata(defaultDomainId);
         }
       } catch (err) {
         if (mounted) {
           setError(
             err instanceof Error
-              ? `Backend unreachable: ${err.message}. Start FastAPI on http://localhost:8000.`
+              ? `Backend unreachable: ${err.message}. Verify NEXT_PUBLIC_API_URL and backend availability.`
               : "Failed to initialize TrustChain Inspector."
           );
         }
@@ -131,29 +134,7 @@ export default function DecisionInspectorPage() {
     return () => {
       mounted = false;
     };
-  }, [applyBundle]);
-
-  const handleRunAct = useCallback(
-    async (act: "act1" | "act2" | "act3" | "act3_rerun") => {
-      setBusy(true);
-      setError(null);
-      if (act !== "act3_rerun") {
-        setLastAttribution(null);
-      }
-      try {
-        const next = await runDemoAct(act, selectedDomainId);
-        await applyBundle(next, act === "act3_rerun" ? "act3" : act);
-        if (act === "act3_rerun") {
-          setExpanded(true);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to run scenario");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [applyBundle, selectedDomainId]
-  );
+  }, [applyBundle, refreshMetadata]);
 
   const handleSelectDomain = async (domainId: string) => {
     setSelectedDomainId(domainId);
@@ -169,9 +150,10 @@ export default function DecisionInspectorPage() {
     async (decisionId: string) => {
       setBusy(true);
       setError(null);
+      setLastAttribution(null);
       try {
         const loaded = await fetchBundleById(decisionId);
-        await applyBundle(loaded, null);
+        await applyBundle(loaded);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load Proof Bundle");
       } finally {
@@ -180,21 +162,6 @@ export default function DecisionInspectorPage() {
     },
     [applyBundle]
   );
-
-  const handleResetDemo = async () => {
-    setBusy(true);
-    setError(null);
-    setLastAttribution(null);
-    try {
-      await resetDemoState();
-      const freshAct1 = await runDemoAct("act1", "loan_underwriting_v1.2");
-      await applyBundle(freshAct1, "act1");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reset demo state");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleAttributionComplete = async (res: OutcomeAttributionResult) => {
     setLastAttribution(res);
@@ -216,7 +183,7 @@ export default function DecisionInspectorPage() {
     }
   };
 
-  // Fast keyboard navigation: 1/2/3 for walkthrough, ArrowUp/ArrowDown for decisions, Escape to close drawers
+  // Keyboard navigation: ArrowUp/ArrowDown for decisions, Escape to close drawers
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -244,16 +211,7 @@ export default function DecisionInspectorPage() {
         return;
       }
 
-      if (event.key === "1") {
-        event.preventDefault();
-        void handleRunAct("act1");
-      } else if (event.key === "2") {
-        event.preventDefault();
-        void handleRunAct("act2");
-      } else if (event.key === "3") {
-        event.preventDefault();
-        void handleRunAct("act3");
-      } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && bundles.length > 1) {
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && bundles.length > 1) {
         const currentIdx = bundles.findIndex((b) => b.decision_id === bundle?.decision_id);
         if (currentIdx === -1) return;
         const nextIdx =
@@ -269,11 +227,7 @@ export default function DecisionInspectorPage() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [bundle, bundles, busy, evalDrawerOpen, handleRunAct, handleSelectBundle, outcomeDrawerOpen]);
-
-  const isAct3Baseline =
-    Boolean(bundle?.scenario_label?.includes("Closed-Loop Baseline")) &&
-    !(lastAttribution && lastAttribution.decision_id === bundle?.decision_id);
+  }, [bundle, bundles, busy, evalDrawerOpen, handleSelectBundle, outcomeDrawerOpen]);
 
   return (
     <div className="h-screen flex flex-col bg-[#090A0C] text-[#F3F4F6] overflow-hidden">
@@ -286,20 +240,17 @@ export default function DecisionInspectorPage() {
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         busy={busy}
         onOpenNewEvaluation={() => setEvalDrawerOpen(true)}
-        onResetDemo={handleResetDemo}
       />
 
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <NavigationSidebar
           open={sidebarOpen}
-          selectedDomainId={selectedDomainId}
-          activeAct={activeAct}
           activeDecisionId={bundle?.decision_id || null}
           bundles={bundles}
           chainStatus={chainStatus}
           busy={busy}
-          onRunAct={(act) => void handleRunAct(act)}
           onSelectBundle={(id) => void handleSelectBundle(id)}
+          onOpenNewEvaluation={() => setEvalDrawerOpen(true)}
           onVerifyChain={() => void handleVerifyChain()}
         />
 
@@ -312,10 +263,70 @@ export default function DecisionInspectorPage() {
           )}
 
           {!bundle ? (
-            <div className="flex-1 flex items-center justify-center p-8">
-              <div className="text-[13px] text-[#6B7280]">
-                {busy ? "Starting TrustChain Audit Engine..." : "Select a scenario from the left sidebar to begin."}
-              </div>
+            /* Production Empty State */
+            <div className="flex-1 flex items-center justify-center p-6">
+              {busy ? (
+                <div className="text-[13px] text-[#6B7280]">
+                  Connecting to TrustChain Audit Engine...
+                </div>
+              ) : (
+                <div className="max-w-[540px] w-full rounded-[8px] bg-[#111215] border border-[#1E2028] divide-y divide-[#1E2028]">
+                  <div className="p-6 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#D4AF37]" strokeWidth={1.5} />
+                      <span className="font-mono-tech text-[11px] uppercase tracking-[0.08em] text-[#D4AF37]">
+                        READY FOR EVALUATION
+                      </span>
+                    </div>
+                    <h1 className="text-[20px] font-medium tracking-[-0.02em] text-[#F3F4F6]">
+                      {activeDomain
+                        ? `${activeDomain.name} v${activeDomain.version}`
+                        : "TrustChain Decision Inspector"}
+                    </h1>
+                    <p className="text-[13px] text-[#A1A7B3] leading-relaxed">
+                      {activeDomain?.description ||
+                        "Ingest source documents to extract grounded claims, detect cross-source contradictions, enforce deterministic policies, and emit a SHA-256 hash-chained Proof Bundle."}
+                    </p>
+                  </div>
+
+                  {activeDomain && (
+                    <div className="px-6 py-4 grid grid-cols-3 gap-4">
+                      <div>
+                        <div className="text-[11px] text-[#6B7280]">Required Fields</div>
+                        <div className="font-mono-tech tabular-nums text-[18px] font-medium text-[#F3F4F6] mt-0.5">
+                          {activeDomain.fields.filter((f) => f.required).length}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-[#6B7280]">Policy Rules</div>
+                        <div className="font-mono-tech tabular-nums text-[18px] font-medium text-[#F3F4F6] mt-0.5">
+                          {activeDomain.policy_rules.length}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-[#6B7280]">Approval Min</div>
+                        <div className="font-mono-tech tabular-nums text-[18px] font-medium text-[#D4AF37] mt-0.5">
+                          {(activeDomain.confidence.tau_risk * 100).toFixed(0)}%
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="px-6 py-4 bg-[#090A0C]/40 flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[12px] text-[#6B7280]">
+                      Upload PDF, TXT, or JSON evidence documents to begin.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEvalDrawerOpen(true)}
+                      className="h-8 px-3.5 rounded-[6px] bg-[#EDEDEF] hover:bg-[#F3F4F6] text-[#090A0C] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer tc-interactive"
+                    >
+                      <FilePlus2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>New Case</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -323,7 +334,6 @@ export default function DecisionInspectorPage() {
               <VerifiedProofBadge
                 bundle={bundle}
                 expanded={expanded}
-                isAct3Baseline={isAct3Baseline}
                 onToggleExpand={() => setExpanded((prev) => !prev)}
                 onOpenOutcomeSimulator={() => setOutcomeDrawerOpen(true)}
               />
@@ -352,11 +362,11 @@ export default function DecisionInspectorPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void handleRunAct("act3_rerun")}
+                    onClick={() => setEvalDrawerOpen(true)}
                     disabled={busy}
-                    className="h-7 px-3 rounded-[6px] bg-[#EDEDEF] hover:bg-[#F3F4F6] text-[#090A0C] text-[12px] font-medium cursor-pointer"
+                    className="h-7 px-3 rounded-[6px] bg-[#EDEDEF] hover:bg-[#F3F4F6] text-[#090A0C] text-[12px] font-medium cursor-pointer tc-interactive"
                   >
-                    Re-Run Similar Case →
+                    Evaluate New Case →
                   </button>
                 </div>
               )}
@@ -456,29 +466,6 @@ export default function DecisionInspectorPage() {
                       </button>
                     </div>
                   </div>
-
-                  {/* Subtle Guided Tip for Act 3 */}
-                  {isAct3Baseline && (
-                    <div className="rounded-[8px] bg-[#111215] border border-[#D4AF37]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-0.5">
-                        <div className="text-[13px] font-medium text-[#F3F4F6]">
-                          Step 2 of Closed-Loop Demo: Simulate a Real-World Default
-                        </div>
-                        <p className="text-[12px] text-[#A1A7B3]">
-                          This loan was approved using the Third-Party Income API (85% trust).
-                          Simulate a default to see TrustChain trace the bad source and lower its
-                          trust score automatically.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setOutcomeDrawerOpen(true)}
-                        className="h-8 px-3 rounded-[6px] bg-[#EDEDEF] hover:bg-[#F3F4F6] text-[#090A0C] text-[12px] font-medium cursor-pointer shrink-0 tc-interactive"
-                      >
-                        Simulate Default →
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </>
@@ -493,7 +480,6 @@ export default function DecisionInspectorPage() {
           bundle={bundle}
           domain={activeDomain}
           onAttributionComplete={handleAttributionComplete}
-          onRerunAct3={() => void handleRunAct("act3_rerun")}
         />
       )}
 
@@ -501,7 +487,10 @@ export default function DecisionInspectorPage() {
         open={evalDrawerOpen}
         onClose={() => setEvalDrawerOpen(false)}
         domain={activeDomain}
-        onEvaluated={(b) => void applyBundle(b, null)}
+        onEvaluated={(b) => {
+          setLastAttribution(null);
+          void applyBundle(b);
+        }}
       />
     </div>
   );

@@ -26,10 +26,38 @@ def test_api_end_to_end_contracts(tmp_path: Path):
     domain_ids = {d["domain_id"] for d in r_domains.json()}
     assert {"loan_underwriting_v1.2", "vendor_risk_v1.0"}.issubset(domain_ids)
 
-    # Run Act 1 and export JSON Proof Bundle
-    r_act1 = client.post("/api/v1/demos/act1")
-    assert r_act1.status_code == 200
-    b1 = r_act1.json()
+    # Evaluate a clean loan application via POST /api/v1/decisions and export JSON Proof Bundle
+    r_clean = client.post(
+        "/api/v1/decisions",
+        json={
+            "domain_id": "loan_underwriting_v1.2",
+            "scenario_label": "Loan Application #1042",
+            "documents": [
+                {
+                    "source_id": "bank_statement",
+                    "content": "Net Monthly Payroll Deposit: $6,400.00",
+                },
+                {
+                    "source_id": "credit_bureau",
+                    "content": "FICO 8 Score: 748\nDebt-to-Income Ratio: 24.5%",
+                },
+                {
+                    "source_id": "kyc_registry",
+                    "content": "KYC Verification: VERIFIED_PASSPORT_MATCH",
+                },
+                {
+                    "source_id": "employer_letter",
+                    "content": "Employment Status: Full-time permanent employee",
+                },
+                {
+                    "source_id": "application_form",
+                    "content": "Requested Loan Amount: $18,000\nMonthly Declared Income: $6,400",
+                },
+            ],
+        },
+    )
+    assert r_clean.status_code == 200
+    b1 = r_clean.json()
     assert b1["verdict"] == "APPROVE"
 
     r_export = client.get(f"/api/v1/bundles/{b1['decision_id']}/export")
@@ -37,10 +65,34 @@ def test_api_end_to_end_contracts(tmp_path: Path):
     assert "attachment;" in r_export.headers["content-disposition"]
     assert r_export.json()["bundle_hash"] == b1["bundle_hash"]
 
-    # Run Act 2
-    r_act2 = client.post("/api/v1/demos/act2")
-    assert r_act2.status_code == 200
-    b2 = r_act2.json()
+    # Evaluate a conflicting + missing KYC case via POST /api/v1/decisions
+    r_conflict = client.post(
+        "/api/v1/decisions",
+        json={
+            "domain_id": "loan_underwriting_v1.2",
+            "scenario_label": "Loan Application #2087",
+            "documents": [
+                {
+                    "source_id": "bank_statement",
+                    "content": "Net Monthly Payroll Deposit: $6,400.00",
+                },
+                {
+                    "source_id": "application_form",
+                    "content": "Monthly Declared Income: $9,500.00\nRequested Loan Amount: $24,000",
+                },
+                {
+                    "source_id": "credit_bureau",
+                    "content": "Credit Score: 712\nDebt-to-Income Ratio: 29.0%",
+                },
+                {
+                    "source_id": "employer_letter",
+                    "content": "Employment Status: Full-time salaried operations lead",
+                },
+            ],
+        },
+    )
+    assert r_conflict.status_code == 200
+    b2 = r_conflict.json()
     assert b2["verdict"] == "ESCALATE_TO_HUMAN"
     assert b2["prev_hash"] == b1["bundle_hash"]
 
@@ -64,9 +116,34 @@ def test_api_end_to_end_contracts(tmp_path: Path):
     assert r_verify.json()["valid"] is True
     assert r_verify.json()["checked_count"] == 3
 
-    # Outcome submission & source weights check
-    r_act3 = client.post("/api/v1/demos/act3")
-    b3 = r_act3.json()
+    # Outcome submission & source weights recalibration check
+    r_api_case = client.post(
+        "/api/v1/decisions",
+        json={
+            "domain_id": "loan_underwriting_v1.2",
+            "scenario_label": "Loan Application #3011",
+            "documents": [
+                {
+                    "source_id": "third_party_income_api",
+                    "content": "Verified Monthly Income: $7,500.00\nEmployment Status: Verified Active Full-Time",
+                },
+                {
+                    "source_id": "credit_bureau",
+                    "content": "Credit Score: 705\nDebt-to-Income Ratio: 31.0%",
+                },
+                {
+                    "source_id": "kyc_registry",
+                    "content": "KYC Verification: VERIFIED_DRIVERS_LICENSE",
+                },
+                {
+                    "source_id": "application_form",
+                    "content": "Requested Loan Amount: $22,000",
+                },
+            ],
+        },
+    )
+    assert r_api_case.status_code == 200
+    b3 = r_api_case.json()
     r_out = client.post(
         "/api/v1/outcomes",
         json={
@@ -84,8 +161,6 @@ def test_api_end_to_end_contracts(tmp_path: Path):
     tp = next(s for s in r_sources.json() if s["source_id"] == "third_party_income_api")
     assert tp["trust_weight"] == 0.73
 
-    # Reset demo state
-    r_reset = client.post("/api/v1/demo/reset")
-    assert r_reset.status_code == 200
-    r_bundles_after = client.get("/api/v1/bundles")
-    assert r_bundles_after.json() == []
+    # Ensure demo endpoints are not exposed in production
+    assert client.post("/api/v1/demos/act1").status_code == 404
+    assert client.post("/api/v1/demo/reset").status_code == 404

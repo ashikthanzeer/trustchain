@@ -75,10 +75,35 @@ class OutcomeEventRow(Base):
     created_at = Column(String(64), nullable=False, default=_utc_now_iso)
 
 
+def _normalize_database_url(raw_url: str) -> str:
+    """Normalize PostgreSQL URLs from Aiven, Supabase, and NeonDB for SQLAlchemy + psycopg v3."""
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://") and not url.startswith("postgresql+"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
+
+
 def build_engine(database_url: str | None = None) -> Engine:
-    url = database_url or os.getenv("DATABASE_URL", "sqlite:///./trustchain.db")
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    engine = create_engine(url, connect_args=connect_args, future=True)
+    raw_url = database_url or os.getenv("DATABASE_URL", "sqlite:///./trustchain.db")
+    url = _normalize_database_url(raw_url)
+    if url.startswith("sqlite"):
+        engine = create_engine(
+            url,
+            connect_args={"check_same_thread": False},
+            future=True,
+        )
+    else:
+        # Cloud PostgreSQL (Aiven / Supabase / NeonDB): enable pre-ping and connection recycling
+        engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            pool_recycle=300,
+            pool_size=5,
+            max_overflow=10,
+            future=True,
+        )
     Base.metadata.create_all(bind=engine)
     return engine
 

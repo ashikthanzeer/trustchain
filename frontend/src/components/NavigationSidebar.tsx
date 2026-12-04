@@ -1,145 +1,61 @@
 "use client";
 
-import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { FilePlus2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { formatVerdictShort, verdictColor } from "@/lib/format";
 import type { ChainVerificationResult, ProofBundleSummary } from "@/lib/types";
 
 interface NavigationSidebarProps {
   open: boolean;
-  selectedDomainId: string;
-  activeAct: string | null;
   activeDecisionId: string | null;
   bundles: ProofBundleSummary[];
   chainStatus: ChainVerificationResult | null;
   busy: boolean;
-  onRunAct: (act: "act1" | "act2" | "act3") => void;
   onSelectBundle: (decisionId: string) => void;
+  onOpenNewEvaluation: () => void;
   onVerifyChain: () => void;
 }
 
 export function NavigationSidebar({
   open,
-  selectedDomainId,
-  activeAct,
   activeDecisionId,
   bundles,
   chainStatus,
   busy,
-  onRunAct,
   onSelectBundle,
+  onOpenNewEvaluation,
   onVerifyChain,
 }: NavigationSidebarProps) {
   if (!open) return null;
 
-  const isVendor = selectedDomainId === "vendor_risk_v1.0";
-
-  const scenarios: Array<{
-    id: "act1" | "act2" | "act3";
-    keyHint: string;
-    title: string;
-    subtitle: string;
-  }> = isVendor
-    ? [
-        {
-          id: "act1",
-          keyHint: "1",
-          title: "1. Clean Vendor Approval",
-          subtitle: "SOC 2 valid, zero security breaches",
-        },
-        {
-          id: "act2",
-          keyHint: "2",
-          title: "2. Breach Contradiction",
-          subtitle: "Threat feed contradicts questionnaire",
-        },
-        {
-          id: "act3",
-          keyHint: "3",
-          title: "3. Loan Outcome Loop",
-          subtitle: "Simulate default & trust re-scoring",
-        },
-      ]
-    : [
-        {
-          id: "act1",
-          keyHint: "1",
-          title: "1. Clean Approval",
-          subtitle: "All documents verified, 0 conflicts",
-        },
-        {
-          id: "act2",
-          keyHint: "2",
-          title: "2. Conflict & Missing Info",
-          subtitle: "Salary mismatch + missing KYC ID",
-        },
-        {
-          id: "act3",
-          keyHint: "3",
-          title: "3. Learn From Outcome",
-          subtitle: "Simulate default & re-score trust",
-        },
-      ];
-
   return (
-    <aside className="w-[248px] shrink-0 bg-[#111215] border-r border-[#1E2028] flex flex-col min-h-0">
-      {/* Guided Walkthrough Section */}
-      <div className="p-3 border-b border-[#1E2028] space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">
-            GUIDED WALKTHROUGH
-          </span>
-          <span className="font-mono-tech text-[10px] text-[#6B7280]">Keys 1–3</span>
-        </div>
-
-        <div className="space-y-1.5">
-          {scenarios.map((item) => {
-            const isActive = activeAct === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={busy}
-                onClick={() => onRunAct(item.id)}
-                className={`w-full text-left px-2.5 py-2 rounded-[6px] border cursor-pointer disabled:opacity-50 tc-interactive ${
-                  isActive
-                    ? "bg-[#181A1F] border-[#3F4454] text-[#F3F4F6]"
-                    : "bg-transparent border-transparent hover:bg-[#181A1F]/70 hover:border-[#1E2028] text-[#A1A7B3]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`text-[13px] font-medium truncate ${
-                      isActive ? "text-[#F3F4F6]" : "text-[#F3F4F6]/90"
-                    }`}
-                  >
-                    {item.title}
-                  </span>
-                  <kbd className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#090A0C] border border-[#2B2E38] text-[#6B7280] shrink-0">
-                    {item.keyHint}
-                  </kbd>
-                </div>
-                <div className="text-[11px] text-[#6B7280] mt-0.5 leading-snug truncate">
-                  {item.subtitle}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+    <aside className="w-[256px] shrink-0 bg-[#111215] border-r border-[#1E2028] flex flex-col min-h-0">
+      {/* Primary Action Strip */}
+      <div className="p-3 border-b border-[#1E2028]">
+        <button
+          type="button"
+          onClick={onOpenNewEvaluation}
+          disabled={busy}
+          className="w-full h-8 px-3 rounded-[6px] bg-[#181A1F] hover:bg-[#22252C] border border-[#2B2E38] hover:border-[#3F4454] text-[12px] font-medium text-[#F3F4F6] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 tc-interactive"
+        >
+          <FilePlus2 className="w-3.5 h-3.5 text-[#D4AF37]" strokeWidth={1.5} />
+          <span>New Evaluation</span>
+        </button>
       </div>
 
-      {/* Persistent Recent Decisions List */}
+      {/* Persistent Decision Ledger */}
       <div className="flex-1 flex flex-col min-h-0">
         <div className="px-4 pt-3 pb-2 flex items-center justify-between shrink-0">
           <span className="font-mono-tech text-[10px] uppercase tracking-[0.08em] text-[#6B7280]">
-            RECENT DECISIONS ({bundles.length})
+            DECISION LEDGER ({bundles.length})
           </span>
           <span className="font-mono-tech text-[10px] text-[#6B7280]">↑ / ↓</span>
         </div>
 
         <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-1">
           {bundles.length === 0 ? (
-            <div className="px-2 py-4 text-[12px] text-[#6B7280]">
-              No decisions recorded yet. Pick a walkthrough scenario above.
+            <div className="px-2.5 py-6 text-[12px] text-[#6B7280] leading-relaxed">
+              No decisions recorded yet. Click <span className="text-[#A1A7B3]">New Evaluation</span>{" "}
+              to ingest documents and generate your first SHA-256 Proof Bundle.
             </div>
           ) : (
             bundles.map((item) => {

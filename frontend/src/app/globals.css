@@ -35,8 +35,8 @@
   --status-missing-subtle: rgba(148, 163, 184, 0.10);
 
   /* Typography */
-  --font-sans: var(--font-geist-sans), "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 * {

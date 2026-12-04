@@ -39,14 +39,6 @@ export function fetchDomains(): Promise<DomainConfig[]> {
   return apiFetch<DomainConfig[]>("/api/v1/domains");
 }
 
-export function runDemoAct(
-  act: "act1" | "act2" | "act3" | "act3_rerun",
-  domainId?: string
-): Promise<ProofBundle> {
-  const query = domainId ? `?domain_id=${encodeURIComponent(domainId)}` : "";
-  return apiFetch<ProofBundle>(`/api/v1/demos/${act}${query}`, { method: "POST" });
-}
-
 export function submitTextDecision(payload: {
   domain_id: string;
   scenario_label?: string;
@@ -118,10 +110,6 @@ export function submitOutcome(payload: {
 export function fetchSources(domainId?: string): Promise<SourceTrustRecord[]> {
   const query = domainId ? `?domain_id=${encodeURIComponent(domainId)}` : "";
   return apiFetch<SourceTrustRecord[]>(`/api/v1/sources${query}`);
-}
-
-export function resetDemoState(): Promise<{ status: string }> {
-  return apiFetch<{ status: string }>("/api/v1/demo/reset", { method: "POST" });
 }
 
 export function truncateHash(hash: string): string {
