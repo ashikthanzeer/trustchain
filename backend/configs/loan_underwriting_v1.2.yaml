@@ -1,0 +1,170 @@
+domain_id: loan_underwriting_v1.2
+name: Loan Underwriting
+version: "1.2"
+description: Automated personal & SMB loan underwriting with income cross-verification, KYC checks, and hard credit/DTI compliance guardrails.
+
+positive_outcomes:
+  - LOAN_REPAID
+  - LOAN_PERFORMING
+
+negative_outcomes:
+  - LOAN_DEFAULTED
+  - LOAN_DELINQUENT_90D
+
+fields:
+  - name: monthly_income
+    label: Monthly Income
+    field_type: number
+    required: true
+    critical: true
+    topic: income
+    unit: USD
+    extraction_patterns:
+      - '(?:net\s+monthly\s+(?:payroll\s+)?deposit|monthly\s+(?:gross\s+|net\s+|declared\s+)?income|verified\s+monthly\s+income|monthly\s+salary)[^0-9$\n]{0,25}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)'
+
+  - name: credit_score
+    label: Credit Score
+    field_type: number
+    required: true
+    critical: true
+    topic: creditworthiness
+    unit: FICO
+    extraction_patterns:
+      - '(?:fico(?:\s+8)?\s+score|credit\s+score|bureau\s+score)[^0-9\n]{0,20}([3-8][0-9]{2})'
+
+  - name: debt_to_income
+    label: Debt-to-Income Ratio
+    field_type: number
+    required: true
+    critical: true
+    topic: debt_profile
+    unit: "%"
+    extraction_patterns:
+      - '(?:debt[- ]to[- ]income(?:\s+ratio)?|dti(?:\s+ratio)?)[^0-9\n]{0,20}([0-9]{1,2}(?:\.[0-9]{1,2})?)\s*%?'
+
+  - name: employment_status
+    label: Employment Status
+    field_type: string
+    required: true
+    critical: false
+    topic: employment_status
+    extraction_patterns:
+      - '(?:employment\s+status|current\s+employment|status\s+at\s+employer)\s*[:\-]\s*([^\n.;]+)'
+
+  - name: kyc_id_proof
+    label: KYC Identity Proof
+    field_type: string
+    required: true
+    critical: true
+    topic: identity
+    extraction_patterns:
+      - '(?:kyc\s+(?:status|verification|id\s+proof)|identity\s+verification)\s*[:\-]\s*([^\n.;]+)'
+
+  - name: loan_amount
+    label: Requested Loan Amount
+    field_type: number
+    required: true
+    critical: false
+    topic: loan_terms
+    unit: USD
+    extraction_patterns:
+      - '(?:requested\s+loan\s+amount|loan\s+principal|loan\s+amount)[^0-9$\n]{0,25}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)'
+
+conflict_rules:
+  - field_name: monthly_income
+    rule_type: relative_tolerance
+    tolerance: 0.10
+    severity: high
+  - field_name: credit_score
+    rule_type: absolute_tolerance
+    tolerance: 25
+    severity: high
+  - field_name: debt_to_income
+    rule_type: absolute_tolerance
+    tolerance: 5.0
+    severity: medium
+  - field_name: loan_amount
+    rule_type: relative_tolerance
+    tolerance: 0.05
+    severity: medium
+  - field_name: kyc_id_proof
+    rule_type: exact_match
+    tolerance: 0.0
+    severity: critical
+
+semantic_topics:
+  - employment_status
+
+policy_rules:
+  - rule_id: POL_MIN_CREDIT_SCORE
+    description: Verified credit score must be at least 620
+    field_name: credit_score
+    operator: min
+    threshold: 620
+    action_on_fail: REJECT
+
+  - rule_id: POL_MAX_DTI
+    description: Verified debt-to-income ratio must not exceed 43%
+    field_name: debt_to_income
+    operator: max
+    threshold: 43.0
+    action_on_fail: REJECT
+
+  - rule_id: POL_MIN_MONTHLY_INCOME
+    description: Verified monthly income must be at least $2,500
+    field_name: monthly_income
+    operator: min
+    threshold: 2500
+    action_on_fail: REJECT
+
+  - rule_id: POL_KYC_VERIFIED
+    description: Mandatory KYC identity verification must be present and verified
+    field_name: kyc_id_proof
+    operator: must_be_verified
+    action_on_fail: ESCALATE_TO_HUMAN
+
+  - rule_id: POL_LOAN_TO_ANNUAL_INCOME
+    description: Loan amount must not exceed 4.0x monthly income * 12 (48x monthly income)
+    field_name: loan_amount
+    operator: ratio_max
+    secondary_field: monthly_income
+    threshold: 48.0
+    action_on_fail: ESCALATE_TO_HUMAN
+
+sources:
+  - source_id: bank_statement
+    display_name: BANK_STMT
+    base_trust_weight: 0.95
+  - source_id: credit_bureau
+    display_name: CREDIT_BUREAU
+    base_trust_weight: 0.94
+  - source_id: kyc_registry
+    display_name: KYC_REGISTRY
+    base_trust_weight: 0.96
+  - source_id: employer_letter
+    display_name: EMPLOYER_LTR
+    base_trust_weight: 0.88
+  - source_id: third_party_income_api
+    display_name: 3P_INCOME_API
+    base_trust_weight: 0.85
+  - source_id: application_form
+    display_name: APP_FORM
+    base_trust_weight: 0.72
+
+confidence:
+  w_coverage: 0.40
+  w_reliability: 0.48
+  w_conflict: 0.45
+  w_calibration: 0.12
+  tau_risk: 0.75
+  baseline_h_cal: 0.65
+  unverified_weight_multiplier: 0.50
+
+calibration:
+  alpha: 0.25
+  delta_max: 0.12
+  s_min: 0.10
+  s_max: 0.99
+  y_obs_failure: 0.0
+  y_obs_success: 1.0
+  positive_nudge_cap: 0.02

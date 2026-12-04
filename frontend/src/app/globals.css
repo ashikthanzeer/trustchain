@@ -1,0 +1,110 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  /* Surfaces */
+  --bg-canvas: #090A0C;
+  --bg-surface-1: #111215;
+  --bg-surface-2: #181A1F;
+  --bg-surface-3: #22252C;
+
+  /* Borders */
+  --border-subtle: #1E2028;
+  --border-default: #2B2E38;
+  --border-strong: #3F4454;
+
+  /* Text */
+  --text-primary: #F3F4F6;
+  --text-secondary: #A1A7B3;
+  --text-muted: #6B7280;
+  --text-inverse: #090A0C;
+
+  /* Brand & Semantic */
+  --btn-primary-bg: #EDEDEF;
+  --btn-primary-hover: #F3F4F6;
+  --accent-gold: #D4AF37;
+  --accent-gold-subtle: rgba(212, 175, 55, 0.12);
+
+  --status-verified: #34D399;
+  --status-verified-subtle: rgba(52, 211, 153, 0.12);
+  --status-conflict: #F87171;
+  --status-conflict-subtle: rgba(248, 113, 113, 0.12);
+  --status-warning: #FBBF24;
+  --status-warning-subtle: rgba(251, 191, 36, 0.12);
+  --status-missing: #94A3B8;
+  --status-missing-subtle: rgba(148, 163, 184, 0.10);
+
+  /* Typography */
+  --font-sans: var(--font-geist-sans), "Geist", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tc-interactive {
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+@keyframes goldRecalibrationFlash {
+  0% {
+    border-color: var(--accent-gold);
+    background-color: var(--accent-gold-subtle);
+  }
+  100% {
+    border-color: var(--border-subtle);
+    background-color: transparent;
+  }
+}
+
+.recalibration-flash {
+  animation: goldRecalibrationFlash 600ms ease-out;
+}
+
+/* React Flow Forensic Dark overrides */
+.react-flow__background {
+  background-color: var(--bg-canvas);
+}
+
+.react-flow__controls {
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-surface-1);
+  border-bottom: 1px solid var(--border-subtle);
+  fill: var(--text-secondary);
+  color: var(--text-secondary);
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-surface-3);
+  fill: var(--text-primary);
+}
+
+.react-flow__attribution {
+  display: none;
+}

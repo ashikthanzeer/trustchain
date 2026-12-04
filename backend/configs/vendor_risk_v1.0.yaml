@@ -1,0 +1,131 @@
+domain_id: vendor_risk_v1.0
+name: Vendor Risk Approval
+version: "1.0"
+description: Third-party SaaS & enterprise vendor security and financial due-diligence screening.
+
+positive_outcomes:
+  - VENDOR_COMPLIANT_YEAR_1
+  - AUDIT_PASSED
+
+negative_outcomes:
+  - SECURITY_BREACH
+  - SLA_DEFAULT
+
+fields:
+  - name: soc2_status
+    label: SOC 2 Type II Status
+    field_type: string
+    required: true
+    critical: true
+    topic: security_posture
+    extraction_patterns:
+      - '(?:soc\s*2(?:\s+type\s+ii)?\s+status|soc2\s+status)\s*[:\-]\s*([^\n.;]+)'
+
+  - name: annual_revenue
+    label: Annual Revenue
+    field_type: number
+    required: true
+    critical: false
+    topic: financials
+    unit: USD
+    extraction_patterns:
+      - '(?:annual\s+revenue|arr|reported\s+revenue)[^0-9$\n]{0,25}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)'
+
+  - name: security_incidents_12m
+    label: Security Incidents (12m)
+    field_type: number
+    required: true
+    critical: true
+    topic: security_posture
+    unit: incidents
+    extraction_patterns:
+      - '(?:security\s+incidents(?:\s*\(12m\))?|breaches\s+last\s+12\s+months)[^0-9\n]{0,20}([0-9]+)'
+
+  - name: cyber_insurance_usd
+    label: Cyber Insurance Coverage
+    field_type: number
+    required: true
+    critical: true
+    topic: insurance
+    unit: USD
+    extraction_patterns:
+      - '(?:cyber\s+(?:liability\s+)?insurance(?:\s+coverage)?)[^0-9$\n]{0,25}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)'
+
+  - name: data_residency
+    label: Data Residency Region
+    field_type: string
+    required: true
+    critical: false
+    topic: compliance
+    extraction_patterns:
+      - '(?:data\s+residency(?:\s+region)?|hosting\s+region)\s*[:\-]\s*([^\n.;]+)'
+
+conflict_rules:
+  - field_name: annual_revenue
+    rule_type: relative_tolerance
+    tolerance: 0.15
+    severity: high
+  - field_name: security_incidents_12m
+    rule_type: absolute_tolerance
+    tolerance: 0.0
+    severity: critical
+  - field_name: soc2_status
+    rule_type: exact_match
+    tolerance: 0.0
+    severity: critical
+
+semantic_topics:
+  - security_posture
+
+policy_rules:
+  - rule_id: POL_SOC2_REQUIRED
+    description: Vendor must hold verified SOC 2 Type II certification
+    field_name: soc2_status
+    operator: must_be_verified
+    action_on_fail: ESCALATE_TO_HUMAN
+
+  - rule_id: POL_MAX_INCIDENTS
+    description: Vendor must have at most 1 reportable security incident in the past 12 months
+    field_name: security_incidents_12m
+    operator: max
+    threshold: 1
+    action_on_fail: REJECT
+
+  - rule_id: POL_MIN_CYBER_INSURANCE
+    description: Cyber liability insurance coverage must be at least $2,000,000
+    field_name: cyber_insurance_usd
+    operator: min
+    threshold: 2000000
+    action_on_fail: REJECT
+
+sources:
+  - source_id: auditor_attestation
+    display_name: SOC2_AUDITOR
+    base_trust_weight: 0.96
+  - source_id: insurance_certificate
+    display_name: INS_CERT
+    base_trust_weight: 0.94
+  - source_id: threat_intel_feed
+    display_name: THREAT_INTEL
+    base_trust_weight: 0.89
+  - source_id: vendor_questionnaire
+    display_name: VENDOR_SIG
+    base_trust_weight: 0.70
+
+confidence:
+  w_coverage: 0.40
+  w_reliability: 0.48
+  w_conflict: 0.45
+  w_calibration: 0.12
+  tau_risk: 0.78
+  baseline_h_cal: 0.65
+  unverified_weight_multiplier: 0.50
+
+calibration:
+  alpha: 0.25
+  delta_max: 0.12
+  s_min: 0.10
+  s_max: 0.99
+  y_obs_failure: 0.0
+  y_obs_success: 1.0
+  positive_nudge_cap: 0.02
